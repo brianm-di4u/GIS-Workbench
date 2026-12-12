@@ -58,6 +58,13 @@ describe('XML reader', () => {
     expect(() => parseXml('<a>')).toThrow(/not closed/);
     expect(text(parseXml('<!DOCTYPE a [<!ENTITY x SYSTEM "file:///etc/passwd">]><a>&x;</a>'))).toBe('&x;');
   });
+  it('REQ-GAP-04: bounds service XML and reads ordinary declarations and attributes', () => {
+    const root = parseXml('<!DOCTYPE layer><layer name="water"/>');
+    expect(root.attrs.name).toBe('water');
+    expect(Object.getPrototypeOf(root.attrs)).toBeNull();
+    expect(() => parseXml('<!DOCTYPE layer')).toThrow(/declaration/);
+    expect(() => parseXml(' '.repeat(32 * 1024 * 1024 + 1))).toThrow(/size/);
+  });
   it('reads OWS and WMS exception reports', () => {
     expect(exceptionText('<ows:ExceptionReport xmlns:ows="o"><ows:Exception exceptionCode="InvalidParameterValue"><ows:ExceptionText>bad layer</ows:ExceptionText></ows:Exception></ows:ExceptionReport>')).toBe('bad layer');
     expect(exceptionText('<ServiceExceptionReport><ServiceException code="LayerNotDefined">no such layer</ServiceException></ServiceExceptionReport>')).toBe('no such layer');
@@ -97,6 +104,12 @@ describe('WMS', () => {
     expect(fi).toMatch(/REQUEST=GetFeatureInfo/);
     expect(fi).toMatch(/QUERY_LAYERS=a,b/);
     expect(fi).toMatch(/I=128&J=64/);
+  });
+  it('REQ-GAP-04: shows the text of HTML feature info even when it is not XML', () => {
+    const html = '<!DOCTYPE html><!--sample--><style>td { color: blue }</style><p class=info>River<br>North<script>ignore()</script>';
+    expect(O.parseFeatureInfo(html, 'text/html')[0].props.text).toBe('River North');
+    expect(O.parseFeatureInfo('Depth < 3 m', 'text/plain')[0].props.text).toBe('Depth ‹ 3 m');
+    expect(O.parseFeatureInfo('a'.repeat(5000), 'text/html')[0].props.text).toHaveLength(4000);
   });
   it('reads GetFeatureInfo as GeoJSON, GML, MapServer GML and text', () => {
     expect(O.parseFeatureInfo('{"type":"FeatureCollection","features":[{"id":"roads.7","properties":{"name":"A1"}}]}', 'application/json')).toEqual([{ layer: 'roads', props: { name: 'A1' } }]);

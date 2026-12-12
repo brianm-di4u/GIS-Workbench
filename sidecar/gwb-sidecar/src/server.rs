@@ -84,7 +84,7 @@ pub(crate) fn parse<T: DeserializeOwned>(h: &HeaderMap, body: &Bytes) -> ApiResu
     parse_limited(h, body, MAX_JSON_BODY)
 }
 
-fn parse_limited<T: DeserializeOwned>(h: &HeaderMap, body: &Bytes, limit: usize) -> ApiResult<T> {
+pub(crate) fn parse_limited<T: DeserializeOwned>(h: &HeaderMap, body: &Bytes, limit: usize) -> ApiResult<T> {
     require_json(h)?;
     request_object(body, limit).ok_or_else(|| err(400, "bad_request", "the request does not match the API schema"))
 }

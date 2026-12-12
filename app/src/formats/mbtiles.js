@@ -5,6 +5,7 @@
 // is read into memory, so files above MBTILES_CAP are refused by name with the conversion to
 // PMTiles, which is read by range (risk R-44).
 
+import { markupText } from '../core/markup-text.js';
 import { gwError } from '../i18n/index.js';
 
 export const MBTILES_CAP = 768 * 2 ** 20;
@@ -158,7 +159,7 @@ export async function openMbtiles(SQL, bytes, name = 'MBTiles') {
     tileBounds,
     center: c.length >= 2 && c.every(Number.isFinite) ? c : null,
     metadata,
-    attribution: metadata.attribution ? String(metadata.attribution).slice(0, 4096).replaceAll('<', '‹').replaceAll('>', '›') : '',
+    attribution: metadata.attribution ? markupText(metadata.attribution) : '',
     vectorLayers: json?.vector_layers ?? null,
     tiles: zr.n,
     tileCompression: vector ? 'gzip' : 'none',

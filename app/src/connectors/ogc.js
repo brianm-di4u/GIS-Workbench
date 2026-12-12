@@ -5,6 +5,7 @@
 // ogc-clients.js (lazy block js-services). Nothing here fetches on its own: callers pass the
 // logged fetch of ai/netlog.js (REQ-SEC-12). Pure functions, unit-tested in tests/unit/svc24.test.js.
 
+import { markupText } from '../core/markup-text.js';
 import { parseXml, all, text } from './xml.js';
 import { gwError } from '../i18n/index.js';
 
@@ -250,7 +251,7 @@ export function parseFeatureInfo(body, contentType = '') {
     }
   }
   // Fallback data stays plain text, even when a service returns an HTML error page.
-  const plain = s.slice(0, 4000).replaceAll('<', '‹').replaceAll('>', '›').trim();
+  const plain = markupText(s, 4000);
   return plain ? [{ layer: '', props: { text: plain.slice(0, 4000) } }] : [];
 }
 

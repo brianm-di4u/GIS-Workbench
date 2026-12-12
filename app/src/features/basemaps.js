@@ -5,6 +5,7 @@
 // tile is warped onto the view through the image's own ground-to-image model — with the
 // attribution always shown. Basemaps whose terms restrict use (the OSM tile servers) are opt-in.
 
+import { markupText } from '../core/markup-text.js';
 import { h, clear } from '../shell/dom.js';
 import { openMenu } from '../shell/menu.js';
 import { confirmBox } from '../shell/dialogs.js';
@@ -149,7 +150,7 @@ export function install(app) {
     if (app.tilesets && !app.activePane()?.geoLayer?.()?.modelId) return app.tilesets.openAsLayer(file);
     const meta = await pm.getMetadata().catch(() => ({}));
     const id = `local:${file.name}`;
-    const b = { id, name: t('{name} (local file)', { name: meta?.name ?? file.name }), short: (meta?.name ?? file.name).slice(0, 18), local: true, pm, maxZoom: hd.maxZoom, minZoom: hd.minZoom, attribution: meta?.attribution ? String(meta.attribution).slice(0, 4096).replaceAll('<', '‹').replaceAll('>', '›') : file.name, swatch: '#6b7280' };
+    const b = { id, name: t('{name} (local file)', { name: meta?.name ?? file.name }), short: (meta?.name ?? file.name).slice(0, 18), local: true, pm, maxZoom: hd.maxZoom, minZoom: hd.minZoom, attribution: meta?.attribution ? markupText(meta.attribution) : file.name, swatch: '#6b7280' };
     const i = locals.findIndex((x) => x.id === id);
     if (i >= 0) locals.splice(i, 1, b);
     else locals.push(b);
