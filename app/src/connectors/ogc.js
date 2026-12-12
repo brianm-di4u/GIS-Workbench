@@ -235,17 +235,19 @@ export function parseFeatureInfo(body, contentType = '') {
           plain += ' ' + value.slice(0, 4000).trim();
         }
       });
-      if (/html/i.test(ct) || r.name.toLowerCase() === 'html') {
+      const preview = () => {
         const value = plain.trim().slice(0, 4000).replaceAll('<', '‹').replaceAll('>', '›');
         return value ? [{ layer: '', props: { text: value } }] : [];
-      }
+      };
+      if (/html/i.test(ct) || r.name.toLowerCase() === 'html') return preview();
       const rows = [];
       // GML feature members, or MapServer's msGMLOutput (<x_layer><x_feature>), or ESRI FIELDS rows.
       const members = all(r, 'featureMember').flatMap((m) => m.children).concat(all(r, 'member').flatMap((m) => m.children));
       for (const f of members) rows.push({ layer: f.name, props: Object.fromEntries(f.children.filter((c) => !c.children.length).map((c) => [c.name, text(c)])) });
       if (!rows.length) for (const l of r.children.filter((c) => /_layer$/.test(c.name))) for (const f of l.children.filter((c) => /_feature$/.test(c.name))) rows.push({ layer: l.name.replace(/_layer$/, ''), props: Object.fromEntries(f.children.filter((c) => !c.children.length).map((c) => [c.name, text(c)])) });
       if (!rows.length) for (const f of all(r, 'FIELDS')) rows.push({ layer: '', props: { ...f.attrs } });
-      if (rows.length) return rows;
+      // XML declarations and markup are not features, even when the collection is empty.
+      return rows.length ? rows : preview();
     } catch {
       /* HTML that is not XML: shown as text */
     }

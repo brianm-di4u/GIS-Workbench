@@ -2,7 +2,7 @@
 // replies. Keep the text of links and skip style/script bodies without loading a document.
 export function markupText(value, limit = 4096) {
   const source = String(value).slice(0, limit);
-  const tags = /<!--.*?-->|<!doctype\s[^<>]*>|<(\/?)([a-z][\w:-]*)(?=[\s/>])(?:[^<>"']|"[^"]*"|'[^']*')*>/gis;
+  const tags = /<!--.*?-->|<\?.*?\?>|<!\[CDATA\[.*?\]\]>|<!doctype\s[^<>]*>|<(\/?)([a-z][\w:-]*)(?=[\s/>])(?:[^<>"']|"[^"]*"|'[^']*')*>/gis;
   let plain = '', hidden = '', at = 0;
   for (const match of source.matchAll(tags)) {
     const name = match[2]?.toLowerCase();

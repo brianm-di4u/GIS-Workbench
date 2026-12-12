@@ -120,6 +120,16 @@ describe('WMS', () => {
       expect(O.parseFeatureInfo(xhtml, type)[0].props.text).toBe('River ‹hill›');
     }
   });
+  it('REQ-GAP-04: an XML declaration alone does not turn an empty identify reply into a feature', () => {
+    const header = '<?xml version="1.0"?>';
+    const empty = '<wfs:FeatureCollection xmlns:wfs="w" numberOfFeatures="0"/>';
+    for (const prefix of ['', header]) {
+      expect(O.parseFeatureInfo(prefix + empty, 'application/vnd.ogc.gml')).toEqual([]);
+      expect(O.parseFeatureInfo(prefix + '<FeatureInfoResponse/>', 'text/xml')).toEqual([]);
+    }
+    expect(O.parseFeatureInfo(header + '<message><![CDATA[River <North>]]></message>', 'text/xml')[0].props.text).toBe('River ‹North›');
+    expect(O.parseFeatureInfo(header + '<p>River<br>North', 'text/html')[0].props.text).toBe('River North');
+  });
   it('reads GetFeatureInfo as GeoJSON, GML, MapServer GML and text', () => {
     expect(O.parseFeatureInfo('{"type":"FeatureCollection","features":[{"id":"roads.7","properties":{"name":"A1"}}]}', 'application/json')).toEqual([{ layer: 'roads', props: { name: 'A1' } }]);
     expect(O.parseFeatureInfo('<wfs:FeatureCollection xmlns:wfs="w" xmlns:gml="g"><gml:featureMember><roads><name>A2</name><lanes>2</lanes></roads></gml:featureMember></wfs:FeatureCollection>', 'application/vnd.ogc.gml')).toEqual([{ layer: 'roads', props: { name: 'A2', lanes: '2' } }]);
