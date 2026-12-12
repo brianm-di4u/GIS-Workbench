@@ -5,6 +5,7 @@
 // ogc-clients.js (lazy block js-services). Nothing here fetches on its own: callers pass the
 // logged fetch of ai/netlog.js (REQ-SEC-12). Pure functions, unit-tested in tests/unit/svc24.test.js.
 
+import { markupText } from '../core/markup-text.js';
 import { parseXml, all, text } from './xml.js';
 import { gwError } from '../i18n/index.js';
 
@@ -228,19 +229,31 @@ export function parseFeatureInfo(body, contentType = '') {
   }
   if (/xml|gml/i.test(ct) || s.startsWith('<?xml') || /^<[A-Za-z_:][^>]*>/.test(s)) {
     try {
-      const r = parseXml(s);
+      let plain = '';
+      const r = parseXml(s, (value, stack) => {
+        if (plain.length < 4000 && !stack.some((e) => ['style', 'script'].includes(e.name.toLowerCase()))) {
+          plain += ' ' + value.slice(0, 4000).trim();
+        }
+      });
+      const preview = () => {
+        const value = plain.trim().slice(0, 4000).replaceAll('<', '‹').replaceAll('>', '›');
+        return value ? [{ layer: '', props: { text: value } }] : [];
+      };
+      if (/html/i.test(ct) || r.name.toLowerCase() === 'html') return preview();
       const rows = [];
       // GML feature members, or MapServer's msGMLOutput (<x_layer><x_feature>), or ESRI FIELDS rows.
       const members = all(r, 'featureMember').flatMap((m) => m.children).concat(all(r, 'member').flatMap((m) => m.children));
       for (const f of members) rows.push({ layer: f.name, props: Object.fromEntries(f.children.filter((c) => !c.children.length).map((c) => [c.name, text(c)])) });
       if (!rows.length) for (const l of r.children.filter((c) => /_layer$/.test(c.name))) for (const f of l.children.filter((c) => /_feature$/.test(c.name))) rows.push({ layer: l.name.replace(/_layer$/, ''), props: Object.fromEntries(f.children.filter((c) => !c.children.length).map((c) => [c.name, text(c)])) });
       if (!rows.length) for (const f of all(r, 'FIELDS')) rows.push({ layer: '', props: { ...f.attrs } });
-      if (rows.length) return rows;
+      // XML declarations and markup are not features, even when the collection is empty.
+      return rows.length ? rows : preview();
     } catch {
       /* HTML that is not XML: shown as text */
     }
   }
-  const plain = s.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, '').replace(/<[^>]+>/g, ' ').replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim();
+  // A service's HTML header can be longer than the visible preview. Bound both separately.
+  const plain = markupText(s, 64 * 1024);
   return plain ? [{ layer: '', props: { text: plain.slice(0, 4000) } }] : [];
 }
 

@@ -11,7 +11,7 @@
 use super::proto::{self, Op, ProtoError, Status};
 use super::sandbox::{self, Sandboxed};
 use super::signer;
-use crate::server::{err, json, parse, ApiError, ApiResult, Caller};
+use crate::server::{err, json, parse_limited, ApiError, ApiResult, Caller};
 use crate::service::Service;
 use crate::util;
 use crate::winjob::{JobLimits, ProcessJob};
@@ -28,6 +28,12 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+// Keep the decoder and the HTTP layer on the same budget for coordinate batches.
+fn parse<T: serde::de::DeserializeOwned>(headers: &HeaderMap, body: &Bytes) -> ApiResult<T> {
+    parse_limited(headers, body, MAX_CSM_BODY)
+}
+
+const MAX_CSM_BODY: usize = 8 << 20;
 const MAX_SESSIONS: usize = 4;
 const MAX_PLUGIN: u64 = 512 << 20;
 const MAX_ISD: u64 = 256 << 20;
@@ -132,7 +138,7 @@ pub fn router(_svc: Arc<Service>) -> Router<Arc<Service>> {
         .route("/v1/csm/sessions/{id}/partials", post(partials))
         .route("/v1/csm/sessions/{id}/covariance", post(covariance))
         .route("/ui/api/csm/decide", post(decide))
-        .layer(DefaultBodyLimit::max(8 << 20))
+        .layer(DefaultBodyLimit::max(MAX_CSM_BODY))
 }
 
 fn is_sha(s: &str) -> bool {
@@ -521,4 +527,22 @@ async fn covariance(Axum(svc): Axum<Arc<Service>>, Extension(c): Extension<Calle
         return Err(bad_reply(&svc, &id, ProtoError::Bad("a covariance of the wrong size".into())).await);
     }
     Ok(json(StatusCode::OK, &CsmCovariance { unmodeled: [v[0], v[1], v[2]], parameters: n as u32, covariance: v[4..].to_vec() }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn csm_points_can_exceed_the_standard_json_limit() {
+        // REQ-GAP-25: the CSM route supports batches above the default 64 KiB.
+        let mut h = HeaderMap::new();
+        h.insert("content-type", "application/json".parse().unwrap());
+        let points = vec![[1000.0, 2000.0, 0.0]; 4096];
+        let body = Bytes::from(serde_json::to_vec(&CsmPoints { points, precision: None }).unwrap());
+        assert!(body.len() > MAX_JSON_BODY && body.len() < MAX_CSM_BODY);
+        assert!(crate::server::parse::<CsmPoints>(&h, &body).is_err());
+        let Ok(parsed) = parse::<CsmPoints>(&h, &body) else { panic!("valid CSM batch refused") };
+        assert_eq!(parsed.points.len(), 4096);
+    }
 }

@@ -21,25 +21,45 @@ const local = (q) => q.slice(q.indexOf(':') + 1);
 export const MAX_XML_DEPTH = 512;
 
 /** Parse XML text → the root element {name, qname, attrs, children, text}. Throws on malformed input. */
-export function parseXml(text) {
+export function parseXml(text, onText = null) {
   const src = String(text);
+  if (src.length > 32 * 1024 * 1024) throw new Error('Unsupported XML size or declarations');
   const root = { name: '#document', qname: '#document', attrs: {}, children: [], text: '' };
   const stack = [root];
-  const re = /<!\[CDATA\[([\s\S]*?)\]\]>|<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<!DOCTYPE(?:[^[>]|\[[\s\S]*?\])*>|<\/\s*([^\s>]+)\s*>|<([^\s/>!?]+)((?:\s+[^\s=/>]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>|([^<]+)/gy;
+  const re = /<!\[CDATA\[([\s\S]*?)\]\]>|<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<\/\s*([^\s>]+)\s*>|<([^\s/>!?]+)((?:\s+[^\s=/>]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>|([^<]+)/gy;
   let m;
   let at = 0;
   while (at < src.length) {
+    // Ignore a bounded declaration without interpreting entities or loading external resources.
+    if (src.startsWith('<!DOCTYPE', at)) {
+      const end = Math.min(at + 8192, src.length);
+      let quote = '', depth = 0, closed = false;
+      for (at += 9; at < end; ++at) {
+        const ch = src[at];
+        if (quote) {
+          if (ch === quote) quote = '';
+        } else if (ch === '"' || ch === "'") quote = ch;
+        else if (ch === '[') ++depth;
+        else if (ch === ']') --depth;
+        else if (ch === '>' && depth === 0) { ++at; closed = true; break; }
+      }
+      if (!closed) throw new Error('malformed XML declaration');
+      continue;
+    }
     re.lastIndex = at;
     m = re.exec(src);
     if (!m) throw new Error(`malformed XML near offset ${at}`);
     at = re.lastIndex;
     const top = stack[stack.length - 1];
+    if (onText && (m[1] !== undefined || m[6] !== undefined)) {
+      onText(m[1] ?? unescapeXml(m[6]), stack);
+    }
     if (m[1] !== undefined) top.text += m[1];
     else if (m[2] !== undefined) {
       if (stack.length < 2 || top.qname !== m[2]) throw new Error(`malformed XML: unexpected </${m[2]}>`);
       stack.pop();
     } else if (m[3] !== undefined) {
-      const attrs = {};
+      const attrs = Object.create(null);
       for (const a of m[4].matchAll(/([^\s=/>]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) attrs[a[1]] = unescapeXml(a[2] ?? a[3] ?? '');
       const el = { name: local(m[3]), qname: m[3], attrs, children: [], text: '' };
       top.children.push(el);

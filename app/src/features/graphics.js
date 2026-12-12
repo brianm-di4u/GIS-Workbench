@@ -65,6 +65,7 @@ export function toKml(graphics, msl, name = 'GIS Workbench graphics') {
 /** KML text → [{shape, coords [[lon, lat, alt]], text, style, ext}] (no DTD, no entities). */
 export function parseKml(text, hae = (lat, lon, alt) => alt) {
   if (/<!DOCTYPE|<!ENTITY/i.test(text)) throw new Error('KML with a DTD or entities is refused (REQ-SEC-03)');
+  if (text.length > 32 * 1024 * 1024 || /<!DOCTYPE|<!ENTITY/i.test(text)) throw new Error('Unsupported XML size or declarations');
   const doc = new DOMParser().parseFromString(text, 'application/xml');
   if (doc.querySelector('parsererror')) throw new Error('not valid XML');
   const styles = new Map();
@@ -129,6 +130,7 @@ export function parseKml(text, hae = (lat, lon, alt) => alt) {
  * Elevations are MSL (`toHae` makes them HAE); a point without one gets h = NaN for the caller.
  */
 export function parseGpx(text, toHae) {
+  if (text.length > 32 * 1024 * 1024 || /<!DOCTYPE|<!ENTITY/i.test(text)) throw new Error('Unsupported XML size or declarations');
   const doc = new DOMParser().parseFromString(text, 'application/xml');
   if (doc.getElementsByTagName('parsererror').length) throw new Error('the GPX is not well-formed XML');
   if (doc.documentElement.localName !== 'gpx') throw new Error('not a GPX file');

@@ -302,8 +302,8 @@ export function mockServices() {
         if (r === 'describecoverage') return xml(`<wcs:CoverageDescriptions xmlns:wcs="http://www.opengis.net/wcs/2.0" xmlns:gml="http://www.opengis.net/gml/3.2"><wcs:CoverageDescription gml:id="dem"><gml:boundedBy><gml:Envelope srsName="http://www.opengis.net/def/crs/EPSG/0/4326" axisLabels="Lat Long" srsDimension="2"><gml:lowerCorner>45 5</gml:lowerCorner><gml:upperCorner>50 12</gml:upperCorner></gml:Envelope></gml:boundedBy><wcs:CoverageId>dem</wcs:CoverageId></wcs:CoverageDescription></wcs:CoverageDescriptions>`);
         if (r === 'getcoverage') {
           const subs = u.searchParams.getAll('SUBSET');
-          const long = /Long\(([^,]+),([^)]+)\)/.exec(subs.join(' '));
-          const lat = /Lat\(([^,]+),([^)]+)\)/.exec(subs.join(' '));
+          const long = /Long\(([^,()]{1,64}),([^()]{1,64})\)/.exec(subs.join(' '));
+          const lat = /Lat\(([^,()]{1,64}),([^()]{1,64})\)/.exec(subs.join(' '));
           return send(200, 'image/tiff', await geotiff([Number(long[1]), Number(lat[1]), Number(long[2]), Number(lat[2])]));
         }
       }
@@ -361,7 +361,7 @@ export function mockServices() {
       res.writeHead(404, cors);
       res.end();
     } catch (e) {
-      send(500, 'text/plain', String(e?.stack ?? e));
+      send(500, 'text/plain', 'Mock service error');
     }
   };
   srv = createServer((req, res) => void handler(req, res));

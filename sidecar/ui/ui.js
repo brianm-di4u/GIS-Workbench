@@ -5,7 +5,7 @@
   const $ = (id) => document.getElementById(id);
   let secret = null;
   try {
-    secret = sessionStorage.getItem('gwb-ui');
+    sessionStorage.removeItem('gwb-ui'); // Retire values from older windows.
   } catch {}
 
   const el = (tag, attrs = {}, ...kids) => {
@@ -37,9 +37,7 @@
         const j = await r.json();
         if (!r.ok) throw new Error(j.error);
         secret = j.secret;
-        try {
-          sessionStorage.setItem('gwb-ui', secret);
-        } catch {}
+        // Keep the session in memory for this window only.
       } catch (e) {
         return locked(e.message);
       }
@@ -48,7 +46,9 @@
     poll();
   }
 
+  window.addEventListener('pagehide', () => { secret = null; });
   function locked(msg) {
+    secret = null;
     $('locked').hidden = false;
     $('locked').textContent = msg;
     for (const s of document.querySelectorAll('section')) s.hidden = true;

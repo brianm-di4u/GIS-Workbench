@@ -231,8 +231,9 @@ describe('MBTiles (FC-05, REQ-FMT-28, REQ-FMT-29)', () => {
   it('writes and reads back with the TMS row flip and metadata', async () => {
     const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2]);
     const tiles = [{ z: 0, x: 0, y: 0, data: png }, { z: 1, x: 1, y: 0, data: png.slice().fill(9, 8) }];
-    const bytes = writeMbtiles(SQL, tiles, { name: 'unit', format: 'png', bounds: [-10, -5, 10, 5], minzoom: 0, maxzoom: 1 });
+    const bytes = writeMbtiles(SQL, tiles, { name: 'unit', format: 'png', attribution: '© <a href="map">City Maps</a>', bounds: [-10, -5, 10, 5], minzoom: 0, maxzoom: 1 });
     const ts = await openMbtiles(SQL, bytes, 'unit.mbtiles');
+    expect(ts.attribution).toBe('© City Maps');
     expect(ts).toMatchObject({ tileType: 'png', minZoom: 0, maxZoom: 1, bounds: [-10, -5, 10, 5], name: 'unit' });
     expect([...(await ts.getTile(1, 1, 0))]).toEqual([...tiles[1].data]);
     expect(await ts.getTile(1, 1, 1)).toBeNull();

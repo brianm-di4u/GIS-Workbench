@@ -80,10 +80,7 @@ pub(crate) fn admin_ok(svc: &Service, h: &HeaderMap) -> bool {
 }
 
 pub(crate) fn body_json<T: serde::de::DeserializeOwned>(b: &Bytes) -> Option<T> {
-    if b.len() > 16 * 1024 {
-        return None;
-    }
-    serde_json::from_slice(b).ok()
+    crate::server::request_object(b, 16 * 1024)
 }
 
 #[derive(Deserialize)]
@@ -310,4 +307,18 @@ async fn quit(State(svc): State<Arc<Service>>, h: HeaderMap) -> Response {
     svc.log("quit from the sidecar window");
     crate::QUIT.notify_waiters();
     axum::Json(json!({"ok": true})).into_response()
+}
+
+#[cfg(test)]
+mod request_tests {
+    use super::{body_json, Bytes, SessionReq};
+
+    #[test]
+    fn session_requires_named_fields_and_honours_admin_limit() {
+        let body = |s: &str| body_json::<SessionReq>(&Bytes::copy_from_slice(s.as_bytes()));
+        assert!(body(r#"{"launch":"local"}"#).is_some());
+        assert!(body(r#"["local"]"#).is_none());
+        assert!(body(r#"{"launch":"local","extra":1}"#).is_none());
+        assert!(body(&format!(r#"{{"launch":"{}"}}"#, "a".repeat(16 * 1024))).is_none());
+    }
 }

@@ -58,6 +58,13 @@ describe('XML reader', () => {
     expect(() => parseXml('<a>')).toThrow(/not closed/);
     expect(text(parseXml('<!DOCTYPE a [<!ENTITY x SYSTEM "file:///etc/passwd">]><a>&x;</a>'))).toBe('&x;');
   });
+  it('REQ-GAP-04: bounds service XML and reads ordinary declarations and attributes', () => {
+    const root = parseXml('<!DOCTYPE layer><layer name="water"/>');
+    expect(root.attrs.name).toBe('water');
+    expect(Object.getPrototypeOf(root.attrs)).toBeNull();
+    expect(() => parseXml('<!DOCTYPE layer')).toThrow(/declaration/);
+    expect(() => parseXml(' '.repeat(32 * 1024 * 1024 + 1))).toThrow(/size/);
+  });
   it('reads OWS and WMS exception reports', () => {
     expect(exceptionText('<ows:ExceptionReport xmlns:ows="o"><ows:Exception exceptionCode="InvalidParameterValue"><ows:ExceptionText>bad layer</ows:ExceptionText></ows:Exception></ows:ExceptionReport>')).toBe('bad layer');
     expect(exceptionText('<ServiceExceptionReport><ServiceException code="LayerNotDefined">no such layer</ServiceException></ServiceExceptionReport>')).toBe('no such layer');
@@ -97,6 +104,31 @@ describe('WMS', () => {
     expect(fi).toMatch(/REQUEST=GetFeatureInfo/);
     expect(fi).toMatch(/QUERY_LAYERS=a,b/);
     expect(fi).toMatch(/I=128&J=64/);
+  });
+  it('REQ-GAP-04: shows the text of HTML feature info even when it is not XML', () => {
+    const html = '<!DOCTYPE html><!--sample--><style>td { color: blue }</style><p class=info>River<br>North<script>ignore()</script>';
+    expect(O.parseFeatureInfo(html, 'text/html')[0].props.text).toBe('River North');
+    expect(O.parseFeatureInfo('Depth < 3 m', 'text/plain')[0].props.text).toBe('Depth ‹ 3 m');
+    expect(O.parseFeatureInfo('a'.repeat(5000), 'text/html')[0].props.text).toHaveLength(4000);
+  });
+  it('REQ-GAP-04: keeps a bounded feature preview after a long HTML header', () => {
+    const page = (n) => '<html><head><style>' + ' '.repeat(n) + '</style></head><body>River<br>North</body></html>';
+    expect(O.parseFeatureInfo(page(5100), 'text/html')[0]?.props.text).toBe('River North');
+    expect(O.parseFeatureInfo(page(65536), 'text/html')).toEqual([]);
+    const xhtml = '<html><head><style>p{color:blue}</style></head><body>River &lt;hill&gt;<script>ignore()</script></body></html>';
+    for (const type of ['text/html', 'application/xml']) {
+      expect(O.parseFeatureInfo(xhtml, type)[0].props.text).toBe('River ‹hill›');
+    }
+  });
+  it('REQ-GAP-04: an XML declaration alone does not turn an empty identify reply into a feature', () => {
+    const header = '<?xml version="1.0"?>';
+    const empty = '<wfs:FeatureCollection xmlns:wfs="w" numberOfFeatures="0"/>';
+    for (const prefix of ['', header]) {
+      expect(O.parseFeatureInfo(prefix + empty, 'application/vnd.ogc.gml')).toEqual([]);
+      expect(O.parseFeatureInfo(prefix + '<FeatureInfoResponse/>', 'text/xml')).toEqual([]);
+    }
+    expect(O.parseFeatureInfo(header + '<message><![CDATA[River <North>]]></message>', 'text/xml')[0].props.text).toBe('River ‹North›');
+    expect(O.parseFeatureInfo(header + '<p>River<br>North', 'text/html')[0].props.text).toBe('River North');
   });
   it('reads GetFeatureInfo as GeoJSON, GML, MapServer GML and text', () => {
     expect(O.parseFeatureInfo('{"type":"FeatureCollection","features":[{"id":"roads.7","properties":{"name":"A1"}}]}', 'application/json')).toEqual([{ layer: 'roads', props: { name: 'A1' } }]);

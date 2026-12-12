@@ -2,6 +2,7 @@
 // with the decompress hook of tiles/decompress.js (gzip, Brotli, Zstandard). The same shape as
 // formats/mbtiles.js openMbtiles, so readers, basemaps and writers take either.
 
+import { markupText } from '../core/markup-text.js';
 import { PMTiles, FileSource, SharedPromiseCache, tileIdToZxy } from 'pmtiles';
 import { COMPRESSION } from './decompress.js';
 import { gwError } from '../i18n/index.js';
@@ -72,7 +73,7 @@ export async function openPmtilesSet(file, decompress) {
     boundsFromMetadata: valid,
     center: [hd.centerLon, hd.centerLat, hd.centerZoom],
     metadata: meta,
-    attribution: meta?.attribution ? String(meta.attribution).replace(/<[^>]*>/g, '') : '',
+    attribution: meta?.attribution ? markupText(meta.attribution) : '',
     vectorLayers: meta?.vector_layers ?? null,
     tiles: hd.numAddressedTiles,
     tileCompression: COMPRESSION[hd.tileCompression] ?? String(hd.tileCompression),

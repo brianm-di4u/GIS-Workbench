@@ -307,7 +307,7 @@ test.describe('REQ-GAP-10 use my sign-in (https origin with a cookie)', () => {
       const pill = frame.locator('[data-id^="status:signin:"]').first();
       await expect(pill).toBeVisible();
       await expect(pill).toHaveText(/Sign-in: 1 origin/);
-      await expect(pill).toHaveAttribute('title', new RegExp(cs.origin.replace(/[.:/]/g, '\\$&')));
+      await expect(pill).toHaveAttribute('title', new RegExp(RegExp.escape(cs.origin)));
       // An imported project that introduces the origin: nothing is sent until the user confirms.
       const bytesB64 = await frame.evaluate((o) => {
         const app = window.gisworkbench;

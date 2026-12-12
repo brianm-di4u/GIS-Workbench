@@ -55,8 +55,15 @@ const settle = (frame, ms = 120000) =>
   }, ms);
 
 /** Bytes from the page (base64 in chunks). */
-async function pageBytes(frame, expr) {
-  const n = await frame.evaluate(`(async () => { window.__bytes = await (${expr}); return window.__bytes.length; })()`);
+async function pageBytes(frame, format, layer) {
+  const n = await frame.evaluate(async ({ format, layer }) => {
+    const api = window.gisworkbench;
+    const result = format === 'pdf'
+      ? await api.models3d.export3dPdf({ save: false })
+      : await api.extractR2.export3dAsync(layer, format);
+    window.__bytes = result.bytes;
+    return window.__bytes.length;
+  }, { format, layer });
   const parts = [];
   for (let o = 0; o < n; o += 8 << 20) parts.push(Buffer.from(await frame.evaluate(([o, e]) => { const u = window.__bytes.subarray(o, e); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); }, [o, Math.min(n, o + (8 << 20))]), 'base64'));
   return Buffer.concat(parts);
@@ -212,8 +219,8 @@ test('REQ-GAP-35 buildings and terrain as SLPK (i3s_converter validates; the app
     }
     return bl;
   });
-  const slpk = await pageBytes(frame, `window.gisworkbench.extractR2.export3dAsync(${JSON.stringify(bl)}, 'slpk').then((r) => r.bytes)`);
-  const flt = await pageBytes(frame, `window.gisworkbench.extractR2.export3dAsync(${JSON.stringify(bl)}, 'flt').then((r) => r.bytes)`);
+  const slpk = await pageBytes(frame, 'slpk', bl);
+  const flt = await pageBytes(frame, 'flt', bl);
   const ps = join(TMP, 'vegas_buildings.slpk');
   const pf = join(TMP, 'vegas_buildings.flt');
   writeFileSync(ps, slpk);
@@ -284,7 +291,7 @@ test('REQ-GAP-68 the 3D view as a 3D PDF: PRC with a scene layer building, a def
   const { frame, logs } = await app(page);
   await openFiles(frame, [join(FX, 'b1.slpk')]);
   await settle(frame);
-  const pdf = await pageBytes(frame, `window.gisworkbench.models3d.export3dPdf({ save: false }).then((r) => r.bytes)`);
+  const pdf = await pageBytes(frame, 'pdf');
   const p = join(TMP, 'view3d.pdf');
   writeFileSync(p, pdf);
   expect(pdf.subarray(0, 8).toString()).toBe('%PDF-1.7');

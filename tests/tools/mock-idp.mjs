@@ -119,8 +119,8 @@ export async function startMockIdp(opts = {}) {
       const d = [...state.devices.values()].find((x) => x.user_code === uc);
       const decision = u.searchParams.get('decision') ?? body.get('decision');
       if (d && decision) d.status = decision === 'deny' ? 'denied' : 'approved';
-      res.writeHead(d ? 200 : 404, { 'content-type': 'text/html' });
-      return res.end(`<!doctype html><title>Mock IdP</title><p>${d ? `Code ${uc}: ${d.status}` : 'unknown code'}</p>`);
+      res.writeHead(d ? 200 : 404, { 'content-type': 'text/plain; charset=utf-8', 'x-content-type-options': 'nosniff' });
+      return res.end(d ? 'Code ' + uc + ': ' + d.status : 'unknown code');
     }
     if (u.pathname === '/authorize') {
       const q = u.searchParams;

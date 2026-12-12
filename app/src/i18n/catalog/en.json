@@ -43748,6 +43748,17 @@
    ]
   },
   {
+   "key": "Unsupported XML size or declarations",
+   "src": "Unsupported XML size or declarations",
+   "refs": [
+    "connectors/xml.js",
+    "features/flight-plan.js",
+    "features/graphics.js",
+    "formats/open.js"
+   ],
+   "error": true
+  },
+  {
    "key": "Until 20 November 2030",
    "src": "Until 20 November 2030",
    "refs": [
@@ -52269,6 +52280,14 @@
     "products/chip.js",
     "shell/pane.js"
    ]
+  },
+  {
+   "key": "malformed XML declaration",
+   "src": "malformed XML declaration",
+   "refs": [
+    "connectors/xml.js"
+   ],
+   "error": true
   },
   {
    "key": "manual",

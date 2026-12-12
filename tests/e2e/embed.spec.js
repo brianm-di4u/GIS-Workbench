@@ -24,7 +24,7 @@ test.beforeAll(async () => {
   };
   host = createServer((req, res) => {
     if (req.url === '/favicon.ico') return res.writeHead(204).end();
-    const make = pages[req.url];
+    const make = Object.hasOwn(pages, req.url) ? pages[req.url] : null;
     res.writeHead(make ? 200 : 404, { 'content-type': 'text/html; charset=utf-8' });
     // The snippet is pasted into an ordinary page of the host, with the host's own chrome around it.
     res.end(make ? `<!DOCTYPE html><title>Host page</title><h1 style="font:14px sans-serif">Team wiki</h1>${make().replace('<iframe ', '<iframe id="f" ')}` : '');
