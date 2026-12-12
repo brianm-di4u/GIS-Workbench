@@ -250,8 +250,8 @@ export function parseFeatureInfo(body, contentType = '') {
       /* HTML that is not XML: shown as text */
     }
   }
-  // Fallback data stays plain text, even when a service returns an HTML error page.
-  const plain = markupText(s, 4000);
+  // A service's HTML header can be longer than the visible preview. Bound both separately.
+  const plain = markupText(s, 64 * 1024);
   return plain ? [{ layer: '', props: { text: plain.slice(0, 4000) } }] : [];
 }
 

@@ -111,6 +111,15 @@ describe('WMS', () => {
     expect(O.parseFeatureInfo('Depth < 3 m', 'text/plain')[0].props.text).toBe('Depth ‹ 3 m');
     expect(O.parseFeatureInfo('a'.repeat(5000), 'text/html')[0].props.text).toHaveLength(4000);
   });
+  it('REQ-GAP-04: keeps a bounded feature preview after a long HTML header', () => {
+    const page = (n) => '<html><head><style>' + ' '.repeat(n) + '</style></head><body>River<br>North</body></html>';
+    expect(O.parseFeatureInfo(page(5100), 'text/html')[0]?.props.text).toBe('River North');
+    expect(O.parseFeatureInfo(page(65536), 'text/html')).toEqual([]);
+    const xhtml = '<html><head><style>p{color:blue}</style></head><body>River &lt;hill&gt;<script>ignore()</script></body></html>';
+    for (const type of ['text/html', 'application/xml']) {
+      expect(O.parseFeatureInfo(xhtml, type)[0].props.text).toBe('River ‹hill›');
+    }
+  });
   it('reads GetFeatureInfo as GeoJSON, GML, MapServer GML and text', () => {
     expect(O.parseFeatureInfo('{"type":"FeatureCollection","features":[{"id":"roads.7","properties":{"name":"A1"}}]}', 'application/json')).toEqual([{ layer: 'roads', props: { name: 'A1' } }]);
     expect(O.parseFeatureInfo('<wfs:FeatureCollection xmlns:wfs="w" xmlns:gml="g"><gml:featureMember><roads><name>A2</name><lanes>2</lanes></roads></gml:featureMember></wfs:FeatureCollection>', 'application/vnd.ogc.gml')).toEqual([{ layer: 'roads', props: { name: 'A2', lanes: '2' } }]);
