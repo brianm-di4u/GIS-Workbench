@@ -8,4 +8,4 @@ publish.workspace = true
 
 [dependencies]
 gw-abi.workspace = true
-laz = { version = "0.13.0", default-features = false }
+laz = { version = "0.14.0", default-features = false }
