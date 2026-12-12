@@ -59,13 +59,42 @@ pub(crate) fn json<T: serde::Serialize>(s: StatusCode, v: &T) -> Response {
     r
 }
 
-/// A JSON body: content type checked, size limited (DefaultBodyLimit), unknown fields refused.
+/// The wire format is a single JSON object. A derived Serde struct may also
+/// accept positional arrays, which must not bypass the named-field contract.
+/// Check bounds and shape first, then decode directly into the requested type
+/// so duplicate fields remain visible to Serde. Keep its recursion limit on.
+pub(crate) fn request_object<T: DeserializeOwned>(body: &[u8], limit: usize) -> Option<T> {
+    if body.len() > limit || body.iter().find(|b| !b.is_ascii_whitespace()) != Some(&b'{') {
+        return None;
+    }
+    decode_json(body, limit)
+}
+
+fn decode_json<T: DeserializeOwned>(body: &[u8], limit: usize) -> Option<T> {
+    if body.len() > limit {
+        return None;
+    }
+    let mut decoder = serde_json::Deserializer::from_slice(body);
+    let request = T::deserialize(&mut decoder).ok()?;
+    decoder.end().ok()?;
+    Some(request)
+}
+
 pub(crate) fn parse<T: DeserializeOwned>(h: &HeaderMap, body: &Bytes) -> ApiResult<T> {
+    parse_limited(h, body, MAX_JSON_BODY)
+}
+
+fn parse_limited<T: DeserializeOwned>(h: &HeaderMap, body: &Bytes, limit: usize) -> ApiResult<T> {
+    require_json(h)?;
+    request_object(body, limit).ok_or_else(|| err(400, "bad_request", "the request does not match the API schema"))
+}
+
+fn require_json(h: &HeaderMap) -> ApiResult<()> {
     let ct = h.get("content-type").and_then(|v| v.to_str().ok()).unwrap_or("");
     if !ct.split(';').next().unwrap_or("").trim().eq_ignore_ascii_case("application/json") {
         return Err(err(415, "bad_content_type", "the body must be application/json"));
     }
-    serde_json::from_slice::<T>(body).map_err(|_| err(400, "bad_request", "the request does not match the API schema"))
+    Ok(())
 }
 
 pub fn router(svc: Arc<Service>) -> Router {
@@ -755,7 +784,10 @@ async fn relay_pair_forget(State(svc): State<Arc<Service>>, Extension(c): Extens
 /// One JSON-RPC message, answered when the page has answered. If the client goes away first, the
 /// handler is dropped, and with it the ticket, which withdraws a message not yet delivered.
 async fn relay_mcp(State(svc): State<Arc<Service>>, Extension(c): Extension<Caller>, h: HeaderMap, body: Bytes) -> ApiResult<Response> {
-    let v: serde_json::Value = parse(&h, &body)?;
+    // JSON-RPC has its own object validator and protocol-specific batch errors.
+    require_json(&h)?;
+    let v: serde_json::Value = decode_json(&body, MAX_RELAY_MESSAGE)
+        .ok_or_else(|| err(400, "bad_request", "the request does not match the API schema"))?;
     let m = relay::check_message(v).map_err(|e| err(400, "bad_message", e))?;
     if m.notification {
         return Ok(StatusCode::ACCEPTED.into_response());
@@ -795,7 +827,7 @@ async fn relay_inbox(State(svc): State<Arc<Service>>, Extension(c): Extension<Ca
 
 async fn relay_reply(State(svc): State<Arc<Service>>, Extension(c): Extension<Caller>, UrlPath(session): UrlPath<String>, h: HeaderMap, body: Bytes) -> ApiResult<StatusCode> {
     session_id(&session)?;
-    let r: RelayReply = parse(&h, &body)?;
+    let r: RelayReply = parse_limited(&h, &body, MAX_RELAY_REPLY)?;
     svc.relay.reply(&session, &c.owner, &r.rid, r.reply).map_err(relay_err)?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -855,7 +887,7 @@ fn sync_client(svc: &Service, c: &Caller) -> String {
 }
 
 async fn sync_publish_pro(State(svc): State<Arc<Service>>, Extension(c): Extension<Caller>, h: HeaderMap, body: Bytes) -> ApiResult<Response> {
-    let p: SyncPublish = parse(&h, &body)?;
+    let p: SyncPublish = parse_limited(&h, &body, MAX_SYNC_MESSAGE)?;
     let seq = svc.sync.publish_pro(&sync_client(&svc, &c), &p).map_err(sync_err)?;
     Ok(json(StatusCode::OK, &serde_json::json!({ "seq": seq })))
 }
@@ -867,7 +899,7 @@ async fn sync_next_pro(State(svc): State<Arc<Service>>, Extension(c): Extension<
 }
 
 async fn sync_attach(State(svc): State<Arc<Service>>, Extension(c): Extension<Caller>, h: HeaderMap, body: Bytes) -> ApiResult<Response> {
-    let r: SyncAttach = parse(&h, &body)?;
+    let r: SyncAttach = parse_limited(&h, &body, MAX_SYNC_MESSAGE)?;
     if r.client.trim().is_empty() || r.client.chars().count() > 80 {
         return Err(err(400, "bad_request", "client: 1–80 characters"));
     }
@@ -886,7 +918,7 @@ async fn sync_detach(State(svc): State<Arc<Service>>, Extension(c): Extension<Ca
 
 async fn sync_publish_app(State(svc): State<Arc<Service>>, Extension(c): Extension<Caller>, UrlPath(session): UrlPath<String>, h: HeaderMap, body: Bytes) -> ApiResult<Response> {
     sync_session(&session)?;
-    let p: SyncPublish = parse(&h, &body)?;
+    let p: SyncPublish = parse_limited(&h, &body, MAX_SYNC_MESSAGE)?;
     let seq = svc.sync.publish_app(&session, &c.owner, &p).map_err(sync_err)?;
     Ok(json(StatusCode::OK, &serde_json::json!({ "seq": seq })))
 }
@@ -1068,6 +1100,37 @@ fn serve_app(svc: &Service, which: &str) -> Response {
 #[cfg(test)]
 mod tests {
     use super::parse_range;
+    #[derive(serde::Deserialize, Debug, PartialEq)]
+    #[serde(deny_unknown_fields)]
+    struct Example {
+        count: u32,
+    }
+
+    #[test]
+    fn json_request_requires_one_bounded_named_object() {
+        let decode = super::request_object::<Example>;
+        let valid = b" \n {\"count\":3} \t";
+        assert_eq!(decode(valid, valid.len()), Some(Example { count: 3 }));
+        assert!(decode(valid, valid.len() - 1).is_none());
+        for bad in ["", " ", "[3]", "null", "{}", r#"{"count":1} {}"#, r#"{"count":1,"count":2}"#,
+                    r#"{"count":1,"extra":true}"#, r#"{"count":"3"}"#, r#"{"count":-1}"#] {
+            assert!(decode(bad.as_bytes(), 100).is_none(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn json_media_type_and_size_stay_route_specific() {
+        use axum::http::HeaderMap;
+        use axum::body::Bytes;
+        let mut headers = HeaderMap::new();
+        let body = Bytes::from_static(br#"{"count":2}"#);
+        headers.insert("content-type", "application/json; charset=utf-8".parse().unwrap());
+        assert_eq!(super::parse::<Example>(&headers, &body).ok(), Some(Example { count: 2 }));
+        assert!(super::parse_limited::<Example>(&headers, &body, 5).is_err());
+        headers.insert("content-type", "application/json-extra".parse().unwrap());
+        assert!(super::parse::<Example>(&headers, &body).is_err());
+    }
+
     #[test]
     fn ranges() {
         assert_eq!(parse_range("bytes=0-0", 10), Ok(Some((0, 1))));
