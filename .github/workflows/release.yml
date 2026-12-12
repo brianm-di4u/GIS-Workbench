@@ -71,6 +71,8 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: ./.github/actions/app-setup
+        with:
+          cache: 'false'
       - run: npx playwright install --with-deps chromium
       - run: node .pipeline/verify.mjs full
 
@@ -89,6 +91,8 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: ./.github/actions/sidecar-setup
+        with:
+          cache: 'false'
       - run: node .pipeline/verify.mjs full
 
   rebuild:
@@ -109,6 +113,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version
+          package-manager-cache: false
       - name: Install the Rust toolchain from crates/rust-toolchain.toml
         shell: bash
         working-directory: crates

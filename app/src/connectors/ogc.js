@@ -228,7 +228,16 @@ export function parseFeatureInfo(body, contentType = '') {
   }
   if (/xml|gml/i.test(ct) || s.startsWith('<?xml') || /^<[A-Za-z_:][^>]*>/.test(s)) {
     try {
-      const r = parseXml(s);
+      let plain = '';
+      const r = parseXml(s, (value, stack) => {
+        if (plain.length < 4000 && !stack.some((e) => ['style', 'script'].includes(e.name.toLowerCase()))) {
+          plain += ' ' + value.slice(0, 4000).trim();
+        }
+      });
+      if (/html/i.test(ct) || r.name.toLowerCase() === 'html') {
+        const value = plain.trim().slice(0, 4000).replaceAll('<', '‹').replaceAll('>', '›');
+        return value ? [{ layer: '', props: { text: value } }] : [];
+      }
       const rows = [];
       // GML feature members, or MapServer's msGMLOutput (<x_layer><x_feature>), or ESRI FIELDS rows.
       const members = all(r, 'featureMember').flatMap((m) => m.children).concat(all(r, 'member').flatMap((m) => m.children));
@@ -240,7 +249,8 @@ export function parseFeatureInfo(body, contentType = '') {
       /* HTML that is not XML: shown as text */
     }
   }
-  const plain = s.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, '').replace(/<[^>]+>/g, ' ').replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim();
+  // Fallback data stays plain text, even when a service returns an HTML error page.
+  const plain = s.slice(0, 4000).replaceAll('<', '‹').replaceAll('>', '›').trim();
   return plain ? [{ layer: '', props: { text: plain.slice(0, 4000) } }] : [];
 }
 

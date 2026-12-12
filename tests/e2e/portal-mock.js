@@ -43,7 +43,7 @@ export function mockPortal({ clientId = 'gw-test-client', redirects = [] } = {})
 
   const tokenOf = (req, q, body) => {
     const h = req.headers['x-esri-authorization'] ?? req.headers.authorization ?? '';
-    const m = /^Bearer\s+(.+)$/i.exec(h);
+    const m = /^Bearer[ \t]+(\S+)$/i.exec(h);
     return m?.[1] ?? q.get('token') ?? body?.get?.('token') ?? null;
   };
   const valid = (tok) => {
@@ -389,8 +389,8 @@ export function mockPortal({ clientId = 'gw-test-client', redirects = [] } = {})
     state,
     guids: { DEFAULT, FIELDWORK },
     async start({ svcOrigin = null } = {}) {
-      portal = createServer((q, r) => portalHandler(q, r).catch((e) => (r.writeHead(500), r.end(String(e.message)))));
-      host = createServer((q, r) => hostHandler(q, r).catch((e) => (r.writeHead(500), r.end(String(e.message)))));
+      portal = createServer((q, r) => portalHandler(q, r).catch((e) => (r.writeHead(500), r.end('Mock service error'))));
+      host = createServer((q, r) => hostHandler(q, r).catch((e) => (r.writeHead(500), r.end('Mock service error'))));
       await new Promise((r) => portal.listen(0, '127.0.0.1', r));
       await new Promise((r) => host.listen(0, '127.0.0.1', r));
       origins = { portal: `http://127.0.0.1:${portal.address().port}`, host: `http://127.0.0.1:${host.address().port}`, svc: svcOrigin };

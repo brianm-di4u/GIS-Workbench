@@ -72,7 +72,7 @@ export async function openPmtilesSet(file, decompress) {
     boundsFromMetadata: valid,
     center: [hd.centerLon, hd.centerLat, hd.centerZoom],
     metadata: meta,
-    attribution: meta?.attribution ? String(meta.attribution).replace(/<[^>]*>/g, '') : '',
+    attribution: meta?.attribution ? String(meta.attribution).slice(0, 4096).replaceAll('<', '‹').replaceAll('>', '›') : '',
     vectorLayers: meta?.vector_layers ?? null,
     tiles: hd.numAddressedTiles,
     tileCompression: COMPRESSION[hd.tileCompression] ?? String(hd.tileCompression),

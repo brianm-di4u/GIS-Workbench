@@ -1,16 +1,22 @@
 name: App setup
 description: The tools the app needs. wasm-opt and cargo-deny are required here, because the strict build fails without them.
+inputs:
+  cache:
+    description: Allow the shared build cache outside release jobs
+    default: 'true'
 runs:
   using: composite
   steps:
     - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
       with:
         node-version-file: .node-version
+        package-manager-cache: false
     - name: Install the Rust toolchain from crates/rust-toolchain.toml
       shell: bash
       working-directory: crates
       run: rustup toolchain install
     - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      if: inputs.cache == 'true'
       with:
         workspaces: crates
     - name: Install binaryen 133

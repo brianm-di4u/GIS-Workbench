@@ -26,8 +26,8 @@ function project() {
 export function makeWheel(outDir) {
   const p = project();
   const src = join(HERE, 'src', NAME);
-  const code = new RegExp(`__version__ = "${p.version.replace(/\./g, '\\.')}"`);
-  if (!code.test(readFileSync(join(src, 'client.py'), 'utf8'))) throw new Error('client.py __version__ differs from pyproject.toml');
+  const versionLine = '__version__ = "' + p.version + '"';
+  if (!readFileSync(join(src, 'client.py'), 'utf8').split(/\r?\n/).includes(versionLine)) throw new Error('client.py __version__ differs from pyproject.toml');
   const info = `${NAME}-${p.version}.dist-info`;
   const files = {};
   for (const f of readdirSync(src).filter((x) => x.endsWith('.py')).sort()) files[`${NAME}/${f}`] = readFileSync(join(src, f));

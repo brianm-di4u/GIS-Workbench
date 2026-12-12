@@ -62,10 +62,10 @@ pub(crate) fn json<T: serde::Serialize>(s: StatusCode, v: &T) -> Response {
 /// A JSON body: content type checked, size limited (DefaultBodyLimit), unknown fields refused.
 pub(crate) fn parse<T: DeserializeOwned>(h: &HeaderMap, body: &Bytes) -> ApiResult<T> {
     let ct = h.get("content-type").and_then(|v| v.to_str().ok()).unwrap_or("");
-    if !ct.to_ascii_lowercase().starts_with("application/json") {
+    if !ct.split(';').next().unwrap_or("").trim().eq_ignore_ascii_case("application/json") {
         return Err(err(415, "bad_content_type", "the body must be application/json"));
     }
-    serde_json::from_slice(body).map_err(|e| err(400, "bad_request", format!("the request does not match the API schema: {e}")))
+    serde_json::from_slice::<T>(body).map_err(|_| err(400, "bad_request", "the request does not match the API schema"))
 }
 
 pub fn router(svc: Arc<Service>) -> Router {

@@ -105,6 +105,7 @@ export function install(app) {
   // ---- import: GPX routes and tracks, KML line strings (GIS Workbench plans losslessly) ----
   function parseXml(text) {
     if (/<!DOCTYPE|<!ENTITY/i.test(text)) throw gwError('XML with a DTD or entities is refused', null, 'E_XML_DTD');
+    if (text.length > 32 * 1024 * 1024 || /<!DOCTYPE|<!ENTITY/i.test(text)) throw new Error('Unsupported XML size or declarations');
     const doc = new DOMParser().parseFromString(text, 'application/xml');
     if (doc.getElementsByTagName('parsererror').length) throw gwError('the file is not well-formed XML', null, 'E_XML_PARSE');
     return doc;

@@ -67,6 +67,7 @@ function parseWorldFile(text) {
 
 function parseAux(text) {
   try {
+    if (text.length > 32 * 1024 * 1024 || /<!DOCTYPE|<!ENTITY/i.test(text)) throw new Error('Unsupported XML size or declarations');
     const doc = new DOMParser().parseFromString(text, 'application/xml');
     if (doc.querySelector('parsererror')) return null;
     const gt = doc.querySelector('GeoTransform')?.textContent;
@@ -655,6 +656,7 @@ function parseTil(text) {
  */
 export function parseDimap(text) {
   try {
+    if (text.length > 32 * 1024 * 1024 || /<!DOCTYPE|<!ENTITY/i.test(text)) throw new Error('Unsupported XML size or declarations');
     const doc = new DOMParser().parseFromString(text, 'application/xml');
     if (doc.querySelector('parsererror') || doc.documentElement.nodeName !== 'Dimap_Document') return null;
     const txt = (sel, root = doc) => root.querySelector(sel)?.textContent?.trim() ?? null;

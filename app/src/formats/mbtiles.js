@@ -158,7 +158,7 @@ export async function openMbtiles(SQL, bytes, name = 'MBTiles') {
     tileBounds,
     center: c.length >= 2 && c.every(Number.isFinite) ? c : null,
     metadata,
-    attribution: metadata.attribution ? String(metadata.attribution).replace(/<[^>]*>/g, '') : '',
+    attribution: metadata.attribution ? String(metadata.attribution).slice(0, 4096).replaceAll('<', '‹').replaceAll('>', '›') : '',
     vectorLayers: json?.vector_layers ?? null,
     tiles: zr.n,
     tileCompression: vector ? 'gzip' : 'none',

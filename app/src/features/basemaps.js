@@ -149,7 +149,7 @@ export function install(app) {
     if (app.tilesets && !app.activePane()?.geoLayer?.()?.modelId) return app.tilesets.openAsLayer(file);
     const meta = await pm.getMetadata().catch(() => ({}));
     const id = `local:${file.name}`;
-    const b = { id, name: t('{name} (local file)', { name: meta?.name ?? file.name }), short: (meta?.name ?? file.name).slice(0, 18), local: true, pm, maxZoom: hd.maxZoom, minZoom: hd.minZoom, attribution: meta?.attribution ? String(meta.attribution).replace(/<[^>]*>/g, '') : file.name, swatch: '#6b7280' };
+    const b = { id, name: t('{name} (local file)', { name: meta?.name ?? file.name }), short: (meta?.name ?? file.name).slice(0, 18), local: true, pm, maxZoom: hd.maxZoom, minZoom: hd.minZoom, attribution: meta?.attribution ? String(meta.attribution).slice(0, 4096).replaceAll('<', '‹').replaceAll('>', '›') : file.name, swatch: '#6b7280' };
     const i = locals.findIndex((x) => x.id === id);
     if (i >= 0) locals.splice(i, 1, b);
     else locals.push(b);

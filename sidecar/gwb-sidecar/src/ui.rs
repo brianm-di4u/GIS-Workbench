@@ -83,7 +83,8 @@ pub(crate) fn body_json<T: serde::de::DeserializeOwned>(b: &Bytes) -> Option<T> 
     if b.len() > 16 * 1024 {
         return None;
     }
-    serde_json::from_slice(b).ok()
+    // The caller supplies a concrete request type. Keep the parser recursion limit enabled.
+    serde_json::from_slice::<T>(b).ok()
 }
 
 #[derive(Deserialize)]
